@@ -1,0 +1,1324 @@
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width,initial-scale=1.0">
+<title>海技士用 天文航法自動計算</title>
+<style>
+body{font-family:Arial,sans-serif;background:#f5f7fa;margin:20px;color:#222;}
+h1{text-align:center;}
+.section{background:white;padding:15px;margin-bottom:15px;border-radius:10px;box-shadow:0 0 5px rgba(0,0,0,0.15);max-width:none;}
+table{width:100%;border-collapse:collapse;margin-bottom:10px;}
+th,td{border:1px solid #ccc;padding:5px;text-align:center;}
+th{background:white;}
+input{padding:4px;text-align:center;}
+select{padding:4px;text-align:center;}
+.deg{width:70px;}.min{width:60px;}.time{width:60px;}.corr{width:90px;}
+button{padding:8px 15px;cursor:pointer;}
+.result{background:#eef;padding:10px;margin-top:10px;border-radius:5px;line-height:1.65;}
+.readonly{background:#ffffcc;font-weight:normal;width:160px;}
+.body-title{background:white;color:#222;padding:0;margin-top:18px;border-radius:0;}
+.sign-plus,.sign-minus{color:inherit;}
+.note{font-size:.92rem;color:#555;}
+@media(max-width:650px){body{margin:8px}.section{padding:10px}th,td{padding:5px;font-size:14px}.deg,.min{width:62px}.readonly{width:130px}}
+</style>
+<style>
+/* iPhone入力改善: フォーカス時の自動拡大を防ぎ、数字入力をしやすくする */
+input, select, textarea { font-size:16px !important; box-sizing:border-box; max-width:100%; }
+input:not([readonly]) { min-height:38px; }
+select { min-height:38px; }
+@media(max-width:650px) {
+  .deg {width:62px} .min,.time {width:60px} .corr {width:85px}
+  .readonly {width:130px}
+  table {max-width:100%;}
+  td,th {overflow-wrap:anywhere;}
+}
+</style>
+</head>
+<style>.hidden{display:none!important}.menu-screen{min-height:80vh;display:flex;align-items:center;justify-content:center}.menu-card{background:#fff;padding:35px;max-width:650px;width:100%;text-align:center;border-radius:10px;box-shadow:0 0 5px rgba(0,0,0,.15)}.menu-buttons{display:flex;gap:20px;justify-content:center;flex-wrap:wrap;margin-top:30px}.menu-buttons button{font-size:18px;padding:18px 30px;min-width:220px}.back{margin-bottom:10px}.dec{width:40px}.reset-btn{margin-left:8px;background:#fff;border:1px solid #999;color:#222}.reset-btn:hover{background:#f2f2f2}</style><body><div id="menuScreen" class="menu-screen"><div class="menu-card"><h1>天文航法計算支援システム</h1><p>使用する計算を選択してください</p><div class="menu-buttons">
+
+<button onclick="showMode('kaigishiMode')">
+海技士用計算
+</button>
+
+<button onclick="showMode('trainingMode')">
+天測計算
+</button>
+
+<button onclick="showMode('starMode')">
+星測計算
+</button>
+
+<button onclick="showMode('sunriseMode')">日出没計算</button>
+
+<button onclick="showMode('greatCircleMode')">
+大圏航法計算
+</button>
+<button onclick="showMode('compositeMode')">集成大圏航法計算</button>
+
+</div>
+</div></div>
+<div id="sunriseMode" class="mode-screen hidden">
+<button class="back" onclick="showMenu()">← 計算選択へ戻る</button>
+<h1>日出没計算</h1>
+
+<div class="section">
+<h2>計算条件</h2>
+<table>
+<tr><td>月日</td><td><input id="sunMonth" type="text" class="deg"> 月 <input id="sunDay" type="text" class="deg"> 日</td></tr>
+<tr><td>求める時刻</td><td><select id="sunEvent"><option value="日没">日没</option><option value="日出">日出</option></select></td></tr>
+<tr><td>出発緯度</td><td><select id="sunStartLatNS"><option>N</option><option>S</option></select> <input id="sunStartLatDeg" type="text" class="deg">° <input id="sunStartLatMin" type="text" class="min">'</td></tr>
+<tr><td>出発経度</td><td><select id="sunStartLonEW"><option>E</option><option>W</option></select> <input id="sunStartLonDeg" type="text" class="deg">° <input id="sunStartLonMin" type="text" class="min">'</td></tr>
+<tr><td>船内時の日本時との差</td><td><select id="sunShipSign"><option value="1">進み（＋）</option><option value="-1">遅れ（−）</option></select> <input id="sunShipOffset" type="text" class="time" value="" maxlength="4" placeholder="例：0130">（4桁）</td></tr>
+</table>
+<p class="note">日出没時刻表の値（LMT）を2つ入力し、推測緯度の時刻を比例配分で求めます。JSTの基準経度は東経135°です。</p>
+</div>
+
+<div class="section">
+<h2>航程・針路（D.R.P.計算）</h2>
+<p class="note">出発船位から航程（Dist.）と針路（Co.）を順に加算し、推測緯度・推測経度を求めます。入力しない行は計算に含めません。</p>
+<table><tr><th>区間</th><th>航程 Dist.（NM）</th><th>針路 Co.（°）</th></tr><tr><td>1</td><td><input class="sunDist" type="text"></td><td><input class="sunCo" type="text"></td></tr><tr><td>2</td><td><input class="sunDist" type="text"></td><td><input class="sunCo" type="text"></td></tr><tr><td>3</td><td><input class="sunDist" type="text"></td><td><input class="sunCo" type="text"></td></tr><tr><td>4</td><td><input class="sunDist" type="text"></td><td><input class="sunCo" type="text"></td></tr><tr><td>5</td><td><input class="sunDist" type="text"></td><td><input class="sunCo" type="text"></td></tr><tr><td>6</td><td><input class="sunDist" type="text"></td><td><input class="sunCo" type="text"></td></tr></table>
+</div>
+
+<div class="section">
+<h2>天測暦データ（LMT）</h2>
+<table>
+<tr><th></th><th>緯度</th><th>時刻</th></tr>
+<tr><td>データ1</td><td><input id="sunTableLat1" type="text" class="deg">°</td><td><input id="sunTableTime1" type="text" class="time" maxlength="4" placeholder="1728">（HHMM）</td></tr>
+<tr><td>データ2</td><td><input id="sunTableLat2" type="text" class="deg">°</td><td><input id="sunTableTime2" type="text" class="time" maxlength="4" placeholder="1720">（HHMM）</td></tr>
+</table>
+<button type="button" onclick="calcSunriseSunset()">日出没時刻を計算</button>
+<button type="button" class="reset-btn" onclick="resetSunriseSunset()">リセット</button>
+<div id="sunResult" class="result">出発船位、航程・針路、天測暦データを入力してください。</div>
+</div>
+</div>
+<div id="kaigishiMode" class="mode-screen hidden"><button class="back" onclick="showMenu()">← 計算選択へ戻る</button>
+<h1>海技士用計算</h1>
+
+<div class="section">
+<h2>推測地点</h2>
+<table>
+<tr><th>項目</th><th>入力</th></tr>
+<tr><td>緯度 l</td><td><select id="apLatNS"><option>N</option><option>S</option></select> <input type="text" id="apLatDeg" class="deg" min="0" max="90">° <input type="text" id="apLatMin" class="min" min="0" max="59.9" step="0.1">'</td></tr>
+<tr><td>経度 L</td><td><select id="apLonEW"><option>E</option><option>W</option></select> <input type="text" id="apLonDeg" class="deg" min="0" max="180">° <input type="text" id="apLonMin" class="min" min="0" max="59.9" step="0.1">'</td></tr>
+</table>
+<p class="note">地方時角はプリントの規則に合わせて h = hG ± L（東経 +、西経 -）で計算します。</p>
+</div>
+
+<div class="section">
+<h2>天体観測</h2>
+<div id="bodies"></div>
+<button type="button" onclick="calcAll()">A・Bを計算</button> <button type="button" class="reset-btn" onclick="resetKaigishi()">リセット</button>
+<div id="result" class="result">数値を入力してください。</div>
+</div>
+
+</div>
+<div id="trainingMode" class="mode-screen hidden">
+<button class="back" onclick="showMenu()">← 計算選択へ戻る</button><h1>天測計算</h1>
+<div class="section"><h2>出発船位</h2><table>
+<tr><td>緯度</td><td><select id="latNS"><option>N</option><option>S</option></select> <input type="text" id="latDeg" class="deg">° - <input type="text" id="latMin" class="min" min="0" max="59.9" step="0.1">'</td></tr>
+<tr><td>経度</td><td><select id="lonEW"><option>E</option><option>W</option></select> <input type="text" id="lonDeg" class="deg">° - <input type="text" id="lonMin" class="min" min="0" max="59.9" step="0.1">'</td></tr>
+</table></div>
+<div class="section"><h2>Dist. / Co.</h2><table id="drTable"><tr><th>Leg</th><th>Dist.</th><th>Co.</th></tr>
+<tr><td>1</td><td><input class="dist" type="text" step="0.1"></td><td><input class="co" type="text" step="0.1"></td></tr><tr><td>2</td><td><input class="dist" type="text" step="0.1"></td><td><input class="co" type="text" step="0.1"></td></tr><tr><td>3</td><td><input class="dist" type="text" step="0.1"></td><td><input class="co" type="text" step="0.1"></td></tr><tr><td>4</td><td><input class="dist" type="text" step="0.1"></td><td><input class="co" type="text" step="0.1"></td></tr><tr><td>5</td><td><input class="dist" type="text" step="0.1"></td><td><input class="co" type="text" step="0.1"></td></tr><tr><td>6</td><td><input class="dist" type="text" step="0.1"></td><td><input class="co" type="text" step="0.1"></td></tr><tr><td>7</td><td><input class="dist" type="text" step="0.1"></td><td><input class="co" type="text" step="0.1"></td></tr><tr><td>8</td><td><input class="dist" type="text" step="0.1"></td><td><input class="co" type="text" step="0.1"></td></tr></table><br><button onclick="calcDR()">DR計算</button> <button type="button" class="reset-btn" onclick="resetTraining()">全リセット</button><div id="drResult" class="result"></div></div>
+<div class="section"><h2>天測計算</h2><table>
+<tr><td>船内時</td><td><input id="shipHour" type="text" min="0" max="23" style="width:60px">時 <input id="shipMinute" type="text" min="0" max="59" style="width:60px">分 <input id="shipSecond" type="text" min="0" max="59.9" step="0.1" style="width:60px">秒</td></tr>
+<tr><td>時刻改正</td><td><select id="timeCorrSign"><option value="+">＋</option><option value="-">－</option></select> <input id="timeCorrHour" type="text" style="width:60px">時 <input id="timeCorrMinute" type="text" style="width:60px">分</td></tr>
+<tr><td>日本時</td><td><input id="jstTime" readonly class="readonly"></td></tr>
+<tr><td>世界時(UT)</td><td><input id="utTime" readonly class="readonly"></td></tr>
+
+<tr><td>d</td><td><select id="decNS"><option>N</option><option>S</option></select> <input type="text" id="decDeg" class="deg">° - <input type="text" id="decMin" class="min" min="0" max="59.9" step="0.1">'</td></tr>
+<tr><td>GHA</td><td><input type="text" id="ghaDeg" class="deg">° - <input type="text" id="ghaMin" class="min" min="0" max="59.9" step="0.1">'</td></tr>
+<tr><td>h</td><td><input id="hValue" readonly class="readonly"></td></tr><tr><td>Corr(')</td><td><input type="text" id="corr"></td></tr>
+<tr><td>①Ao</td><td><input type="text" id="ao1Deg" class="deg">° - <input type="text" id="ao1Min" class="min" min="0" max="59.9" step="0.1">'</td></tr><tr><td>②Ao</td><td><input type="text" id="ao2Deg" class="deg">° - <input type="text" id="ao2Min" class="min" min="0" max="59.9" step="0.1">'</td></tr><tr><td>③Ao</td><td><input type="text" id="ao3Deg" class="deg">° - <input type="text" id="ao3Min" class="min" min="0" max="59.9" step="0.1">'</td></tr>
+<tr><td>①Δh</td><td><input id="deltaHObs1" type="text" step="0.1"></td></tr><tr><td>②Δh</td><td><input id="deltaHObs2" type="text" step="0.1"></td></tr>
+<tr><td>①Δa</td><td><input id="deltaA1" readonly class="readonly"></td></tr><tr><td>②Δa</td><td><input id="deltaA2" readonly class="readonly"></td></tr>
+<tr><td>①I</td><td><input id="i1" readonly class="readonly"></td></tr><tr><td>②I</td><td><input id="i2" readonly class="readonly"></td></tr><tr><td>③I</td><td><input id="i3" readonly class="readonly"></td></tr><tr><td>平均I</td><td><input id="averageI" readonly class="readonly"></td></tr>
+</table><br><button onclick="calcAstro()">Ac / Az / I 計算</button><div id="astroResult" class="result"></div></div></div><div id="starMode" class="mode-screen hidden">
+<button class="back" onclick="showMenu()">← 計算選択へ戻る</button><h1>星測計算</h1>
+<div class="section"><h2>出発船位</h2><table>
+<tr><td>緯度</td><td><select id="stLatNS"><option>N</option><option>S</option></select> <input id="stLatDeg" class="deg" type="text">° - <input id="stLatMin" class="min" type="text">'</td></tr>
+<tr><td>経度</td><td><select id="stLonEW"><option>E</option><option>W</option></select> <input id="stLonDeg" class="deg" type="text">° - <input id="stLonMin" class="min" type="text">'</td></tr>
+</table></div>
+<div class="section"><h2>Dist. / Co.（D.R.P.計算）</h2><table><tr><th>Leg</th><th>Dist.</th><th>Co.</th></tr><tr><td>1</td><td><input class="stDist" type="text"></td><td><input class="stCo" type="text"></td></tr><tr><td>2</td><td><input class="stDist" type="text"></td><td><input class="stCo" type="text"></td></tr><tr><td>3</td><td><input class="stDist" type="text"></td><td><input class="stCo" type="text"></td></tr><tr><td>4</td><td><input class="stDist" type="text"></td><td><input class="stCo" type="text"></td></tr><tr><td>5</td><td><input class="stDist" type="text"></td><td><input class="stCo" type="text"></td></tr><tr><td>6</td><td><input class="stDist" type="text"></td><td><input class="stCo" type="text"></td></tr><tr><td>7</td><td><input class="stDist" type="text"></td><td><input class="stCo" type="text"></td></tr><tr><td>8</td><td><input class="stDist" type="text"></td><td><input class="stCo" type="text"></td></tr></table><br><button onclick="calcStarDR()">D.R.P.計算</button> <button class="reset-btn" onclick="resetStar()">全リセット</button><div id="stDrResult" class="result"></div></div>
+<div class="section"><h2>時刻改正（共通）</h2><table>
+<tr><td>船内時</td><td><input id="stShipHour" type="text" style="width:55px">時 <input id="stShipMinute" type="text" style="width:55px">分 <input id="stShipSecond" type="text" style="width:55px">秒</td></tr>
+<tr><td>時刻改正</td><td><select id="stTimeSign"><option value="+">＋</option><option value="-">－</option></select> <input id="stCorrHour" type="text" style="width:55px">時 <input id="stCorrMinute" type="text" style="width:55px">分</td></tr>
+<tr><td>日本時</td><td><input id="stJST" readonly class="readonly"></td></tr><tr><td>世界時（UT）</td><td><input id="stUT" readonly class="readonly"></td></tr>
+</table></div>
+<div class="section"><h2>星測計算（最大5つの星）</h2>
+<p class="note">各星のAries GHA・S.H.A・赤緯 d・Corr.・測高度 aoを入力してください。星ごとに h → Ac → Az → I の順に計算します。</p>
+<div class="section"><h3>星 1</h3><table>
+<tr><th>入力項目</th><th>値</th></tr>
+<tr><td>Aries GHA</td><td><input id="stAriesGhaDeg1" class="deg" type="text">° - <input id="stAriesGhaMin1" class="min" type="text">'</td></tr>
+<tr><td>S.H.A</td><td><input id="stShaDeg1" class="deg" type="text">° - <input id="stShaMin1" class="min" type="text">'</td></tr>
+<tr><td>赤緯 d</td><td><select id="stDecNS1"><option>N</option><option>S</option></select> <input id="stDecDeg1" class="deg" type="text">° - <input id="stDecMin1" class="min" type="text">'</td></tr>
+<tr><td>Corr.（′）</td><td><input id="stCorr1" type="text"></td></tr>
+<tr><td>測高度 ao</td><td><input id="stAoDeg1" class="deg" type="text">° - <input id="stAoMin1" class="min" type="text">'</td></tr>
+<tr><td>地方時角 h</td><td><input id="stH1" readonly class="readonly"></td></tr>
+<tr><td>計算高度 Ac</td><td><input id="stAc1" readonly class="readonly"></td></tr>
+<tr><td>改正計算高度 Ac’</td><td><input id="stAcP1" readonly class="readonly"></td></tr>
+<tr><td>方位角 Az</td><td><input id="stAz1" readonly class="readonly"></td></tr>
+<tr><td>切片 I</td><td><input id="stI1" readonly class="readonly"></td></tr>
+</table><div id="stResult1" class="result"></div></div>
+<div class="section"><h3>星 2</h3><table>
+<tr><th>入力項目</th><th>値</th></tr>
+<tr><td>Aries GHA</td><td><input id="stAriesGhaDeg2" class="deg" type="text">° - <input id="stAriesGhaMin2" class="min" type="text">'</td></tr>
+<tr><td>S.H.A</td><td><input id="stShaDeg2" class="deg" type="text">° - <input id="stShaMin2" class="min" type="text">'</td></tr>
+<tr><td>赤緯 d</td><td><select id="stDecNS2"><option>N</option><option>S</option></select> <input id="stDecDeg2" class="deg" type="text">° - <input id="stDecMin2" class="min" type="text">'</td></tr>
+<tr><td>Corr.（′）</td><td><input id="stCorr2" type="text"></td></tr>
+<tr><td>測高度 ao</td><td><input id="stAoDeg2" class="deg" type="text">° - <input id="stAoMin2" class="min" type="text">'</td></tr>
+<tr><td>地方時角 h</td><td><input id="stH2" readonly class="readonly"></td></tr>
+<tr><td>計算高度 Ac</td><td><input id="stAc2" readonly class="readonly"></td></tr>
+<tr><td>改正計算高度 Ac’</td><td><input id="stAcP2" readonly class="readonly"></td></tr>
+<tr><td>方位角 Az</td><td><input id="stAz2" readonly class="readonly"></td></tr>
+<tr><td>切片 I</td><td><input id="stI2" readonly class="readonly"></td></tr>
+</table><div id="stResult2" class="result"></div></div>
+<div class="section"><h3>星 3</h3><table>
+<tr><th>入力項目</th><th>値</th></tr>
+<tr><td>Aries GHA</td><td><input id="stAriesGhaDeg3" class="deg" type="text">° - <input id="stAriesGhaMin3" class="min" type="text">'</td></tr>
+<tr><td>S.H.A</td><td><input id="stShaDeg3" class="deg" type="text">° - <input id="stShaMin3" class="min" type="text">'</td></tr>
+<tr><td>赤緯 d</td><td><select id="stDecNS3"><option>N</option><option>S</option></select> <input id="stDecDeg3" class="deg" type="text">° - <input id="stDecMin3" class="min" type="text">'</td></tr>
+<tr><td>Corr.（′）</td><td><input id="stCorr3" type="text"></td></tr>
+<tr><td>測高度 ao</td><td><input id="stAoDeg3" class="deg" type="text">° - <input id="stAoMin3" class="min" type="text">'</td></tr>
+<tr><td>地方時角 h</td><td><input id="stH3" readonly class="readonly"></td></tr>
+<tr><td>計算高度 Ac</td><td><input id="stAc3" readonly class="readonly"></td></tr>
+<tr><td>改正計算高度 Ac’</td><td><input id="stAcP3" readonly class="readonly"></td></tr>
+<tr><td>方位角 Az</td><td><input id="stAz3" readonly class="readonly"></td></tr>
+<tr><td>切片 I</td><td><input id="stI3" readonly class="readonly"></td></tr>
+</table><div id="stResult3" class="result"></div></div>
+<div class="section"><h3>星 4</h3><table>
+<tr><th>入力項目</th><th>値</th></tr>
+<tr><td>Aries GHA</td><td><input id="stAriesGhaDeg4" class="deg" type="text">° - <input id="stAriesGhaMin4" class="min" type="text">'</td></tr>
+<tr><td>S.H.A</td><td><input id="stShaDeg4" class="deg" type="text">° - <input id="stShaMin4" class="min" type="text">'</td></tr>
+<tr><td>赤緯 d</td><td><select id="stDecNS4"><option>N</option><option>S</option></select> <input id="stDecDeg4" class="deg" type="text">° - <input id="stDecMin4" class="min" type="text">'</td></tr>
+<tr><td>Corr.（′）</td><td><input id="stCorr4" type="text"></td></tr>
+<tr><td>測高度 ao</td><td><input id="stAoDeg4" class="deg" type="text">° - <input id="stAoMin4" class="min" type="text">'</td></tr>
+<tr><td>地方時角 h</td><td><input id="stH4" readonly class="readonly"></td></tr>
+<tr><td>計算高度 Ac</td><td><input id="stAc4" readonly class="readonly"></td></tr>
+<tr><td>改正計算高度 Ac’</td><td><input id="stAcP4" readonly class="readonly"></td></tr>
+<tr><td>方位角 Az</td><td><input id="stAz4" readonly class="readonly"></td></tr>
+<tr><td>切片 I</td><td><input id="stI4" readonly class="readonly"></td></tr>
+</table><div id="stResult4" class="result"></div></div>
+<div class="section"><h3>星 5</h3><table>
+<tr><th>入力項目</th><th>値</th></tr>
+<tr><td>Aries GHA</td><td><input id="stAriesGhaDeg5" class="deg" type="text">° - <input id="stAriesGhaMin5" class="min" type="text">'</td></tr>
+<tr><td>S.H.A</td><td><input id="stShaDeg5" class="deg" type="text">° - <input id="stShaMin5" class="min" type="text">'</td></tr>
+<tr><td>赤緯 d</td><td><select id="stDecNS5"><option>N</option><option>S</option></select> <input id="stDecDeg5" class="deg" type="text">° - <input id="stDecMin5" class="min" type="text">'</td></tr>
+<tr><td>Corr.（′）</td><td><input id="stCorr5" type="text"></td></tr>
+<tr><td>測高度 ao</td><td><input id="stAoDeg5" class="deg" type="text">° - <input id="stAoMin5" class="min" type="text">'</td></tr>
+<tr><td>地方時角 h</td><td><input id="stH5" readonly class="readonly"></td></tr>
+<tr><td>計算高度 Ac</td><td><input id="stAc5" readonly class="readonly"></td></tr>
+<tr><td>改正計算高度 Ac’</td><td><input id="stAcP5" readonly class="readonly"></td></tr>
+<tr><td>方位角 Az</td><td><input id="stAz5" readonly class="readonly"></td></tr>
+<tr><td>切片 I</td><td><input id="stI5" readonly class="readonly"></td></tr>
+</table><div id="stResult5" class="result"></div></div>
+<button onclick="calcThreeStars()">入力した星を計算</button></div></div></div>
+<div id="greatCircleMode" class="mode-screen hidden">
+
+<button class="back" onclick="showMenu()">
+← 計算選択へ戻る
+</button>
+
+<h1>大圏航法計算</h1>
+
+<div class="section">
+
+<h2>A地点（出発点）</h2>
+
+<table>
+
+<tr>
+<th>項目</th>
+<th>入力</th>
+</tr>
+
+<tr>
+<td>出発緯度 l₁</td>
+<td>
+<select id="gcLat1NS">
+<option>N</option>
+<option>S</option>
+</select>
+
+<input id="gcLat1Deg" class="deg">°
+
+<input id="gcLat1Min" class="min">' 
+</td>
+</tr>
+
+<tr>
+<td>出発経度 L₁</td>
+<td>
+<select id="gcLon1EW">
+<option>E</option>
+<option>W</option>
+</select>
+
+<input id="gcLon1Deg" class="deg">°
+
+<input id="gcLon1Min" class="min">' 
+</td>
+</tr>
+
+</table>
+
+</div>
+
+<div class="section">
+
+<h2>B地点（到着点）</h2>
+
+<table>
+
+<tr>
+<th>項目</th>
+<th>入力</th>
+</tr>
+
+<tr>
+<td>到着緯度 l₂</td>
+<td>
+<select id="gcLat2NS">
+<option>N</option>
+<option>S</option>
+</select>
+
+<input id="gcLat2Deg" class="deg">°
+
+<input id="gcLat2Min" class="min">' 
+</td>
+</tr>
+
+<tr>
+<td>到着経度 L₂</td>
+<td>
+<select id="gcLon2EW">
+<option>E</option>
+<option>W</option>
+</select>
+
+<input id="gcLon2Deg" class="deg">°
+
+<input id="gcLon2Min" class="min">' 
+</td>
+</tr>
+
+</table>
+
+</div>
+
+<div class="section">
+
+<h2>任意子午線</h2>
+
+<table>
+
+<tr>
+<td>
+◯◯◯°子午線と交差する
+大圏の緯度
+</td>
+
+<td>
+<select id="gcMeridianEW">
+<option value="E">E</option>
+<option value="W">W</option>
+</select>
+<input
+id="gcMeridian"
+type="text"
+
+style="width:90px">
+
+°
+</td>
+
+</tr>
+
+</table>
+
+<button onclick="calcGreatCircle()">
+大圏航法計算
+</button>
+
+<button
+type="button"
+class="reset-btn"
+onclick="resetGreatCircle()">
+リセット
+</button>
+
+<div
+id="gcResult"
+class="result">
+数値を入力してください。
+</div>
+
+</div>
+
+</div>
+
+<div id="compositeMode" class="mode-screen hidden">
+<button class="back" onclick="showMenu()">← 計算選択へ戻る</button>
+<h1>集成大圏航法計算</h1>
+<div class="section"><h2>A地点（出発点）</h2><table>
+<tr><th>項目</th><th>入力</th></tr>
+<tr><td>緯度 l₁</td><td><select id="cpLat1NS"><option>N</option><option>S</option></select> <input id="cpLat1Deg" class="deg">° <input id="cpLat1Min" class="min">'</td></tr>
+<tr><td>経度 L₁</td><td><select id="cpLon1EW"><option>E</option><option>W</option></select> <input id="cpLon1Deg" class="deg">° <input id="cpLon1Min" class="min">'</td></tr>
+</table></div>
+<div class="section"><h2>B地点（到着点）</h2><table>
+<tr><th>項目</th><th>入力</th></tr>
+<tr><td>緯度 l₂</td><td><select id="cpLat2NS"><option>N</option><option>S</option></select> <input id="cpLat2Deg" class="deg">° <input id="cpLat2Min" class="min">'</td></tr>
+<tr><td>経度 L₂</td><td><select id="cpLon2EW"><option>E</option><option>W</option></select> <input id="cpLon2Deg" class="deg">° <input id="cpLon2Min" class="min">'</td></tr>
+</table></div>
+<div class="section"><h2>制限緯度</h2><table>
+<tr><td>制限緯度 lᵥ</td><td><select id="cpLimitNS"><option>N</option><option>S</option></select> <input id="cpLimitDeg" class="deg">° <input id="cpLimitMin" class="min">'</td></tr>
+</table>
+<p class="note">A〜P₁とP₂〜Bは大圏航路、P₁〜P₂は制限緯度上の等緯度航路として計算します。</p>
+<button type="button" onclick="calcComposite()">集成大圏航法を計算</button>
+<button type="button" class="reset-btn" onclick="resetComposite()">リセット</button>
+<div id="cpResult" class="result">数値を入力してください。</div></div>
+</div>
+
+<script>function degToRad(d){return d*Math.PI/180} function radToDeg(r){return r*180/Math.PI}</script><script>
+const bodyDefs=[['a','天体 A'],['b','天体 B']];
+function bodyHTML(p,name){return `
+<h3 class="body-title">${name}</h3>
+<table>
+<tr><th>入力項目</th><th>値</th></tr>
+<tr><td>観測時刻</td><td><input id="${p}Hour" type="text" class="time" min="0" max="23">時 <input id="${p}Minute" type="text" class="time" min="0" max="59">分 <input id="${p}Second" type="text" class="time" min="0" max="59.9" step="0.1">秒</td></tr>
+<tr><td>測高度</td><td><input id="${p}HsDeg" type="text" class="deg">° <input id="${p}HsMin" type="text" class="min" step="0.1">'</td></tr>
+<tr><td>hG</td><td><input id="${p}HgDeg" type="text" class="deg">° <input id="${p}HgMin" type="text" class="min" step="0.1">'</td></tr>
+<tr><td>d</td><td><select id="${p}DecNS"><option>N</option><option>S</option></select> <input id="${p}DecDeg" type="text" class="deg">° <input id="${p}DecMin" type="text" class="min" step="0.1">'</td></tr>
+<tr><td>高度改正値</td><td><input id="${p}Correction" type="text" class="corr" step="0.1">'</td></tr>
+<tr><td>地方時角 h</td><td><input id="${p}H" readonly class="readonly"></td></tr>
+<tr><td>計算高度 Ac</td><td><input id="${p}Ac" readonly class="readonly"></td></tr>
+<tr><td>方位角 Az</td><td><input id="${p}Az" readonly class="readonly"></td></tr>
+<tr><td>高度改正後</td><td><input id="${p}Ho" readonly class="readonly"></td></tr>
+<tr><td>インターセプト I</td><td><input id="${p}I" readonly class="readonly"></td></tr>
+</table>`}
+document.getElementById('bodies').innerHTML=bodyDefs.map(x=>bodyHTML(...x)).join('');
+
+const rad=d=>d*Math.PI/180, deg=r=>r*180/Math.PI;
+const clamp=x=>Math.max(-1,Math.min(1,x));
+const norm=x=>((x%360)+360)%360;
+function val(id){return Number(document.getElementById(id).value||0)}
+function has(id){return document.getElementById(id).value!==''}
+function signedDM(dir,d,m,positive){let x=Number(d||0)+Number(m||0)/60; return dir===positive?x:-x}
+function fmtDM(x,showSign=false){let s=x<0?'-':(showSign?'+':'');x=Math.abs(x);let d=Math.floor(x),m=Math.round((x-d)*600)/10;if(m>=60){d++;m=0}return `${s}${d}°-${m.toFixed(1)}'`}
+function fmtI(x){return `${x>=0?'+':''}${x.toFixed(1)}'`}
+function fmtSignedDM(x){return (x<0?'-':'')+fmtDM(Math.abs(x));}
+
+function calculateBody(p,lat,lon){
+ if(!has(p+'HgDeg')&&!has(p+'HgMin')&&!has(p+'HsDeg')&&!has(p+'HsMin')&&!has(p+'DecDeg')&&!has(p+'DecMin')) return null;
+ const hG=val(p+'HgDeg')+val(p+'HgMin')/60;
+ const dec=signedDM(document.getElementById(p+'DecNS').value,val(p+'DecDeg'),val(p+'DecMin'),'N');
+ const h=norm(hG+lon);
+ const sinAc=clamp(Math.sin(rad(lat))*Math.sin(rad(dec))+Math.cos(rad(lat))*Math.cos(rad(dec))*Math.cos(rad(h)));
+ const Ac=deg(Math.asin(sinAc));
+ let cosZ=(Math.sin(rad(dec))-Math.sin(rad(lat))*Math.sin(rad(Ac)))/(Math.cos(rad(lat))*Math.cos(rad(Ac)));
+ const Z=deg(Math.acos(clamp(cosZ)));
+ const ew=h<180?'W':'E';
+ // N/S はユーザー指定どおり d の符号をそのまま使用
+ const ns=dec>=0?'N':'S';
+ const quadrant=ns+ew;
+ let Az;
+ if(quadrant==='NE') Az=Z;
+ else if(quadrant==='SE') Az=180-Z;
+ else if(quadrant==='SW') Az=180+Z;
+ else Az=360-Z; // NW
+ Az=norm(Az);
+ const azText=`${ns}${Z.toFixed(1)}°${ew}（${Az.toFixed(1)}°）`; 
+ const Hs=val(p+'HsDeg')+val(p+'HsMin')/60;
+ const correction=val(p+'Correction');
+ const Ho=Hs+correction/60;
+ const I=(Ho-Ac)*60;
+ document.getElementById(p+'H').value=fmtDM(h);
+ document.getElementById(p+'Ac').value=fmtDM(Ac);
+ document.getElementById(p+'Az').value=azText;
+ document.getElementById(p+'Ho').value=fmtDM(Ho);
+ document.getElementById(p+'I').value=fmtI(I);
+ return {hG,dec,h,Ac,Z,Az,quadrant,ew,ns,azText,Hs,correction,Ho,I,sinAc,cosZ};
+}
+
+function hourAngleAdjustmentText(raw){
+ if(raw>=360){return "= "+fmtSignedDM(raw)+"<br>360°を超えたので -360°<br>= "+fmtDM(raw-360)+"<br>";}
+ if(raw<0){return "= "+fmtSignedDM(raw)+"<br>マイナスになったので +360°<br>= "+fmtDM(raw+360)+"<br>";}
+ return "= "+fmtDM(raw)+"<br>0°〜360°の範囲なので補正なし<br>";
+}
+function calcAll(){
+ const lat=signedDM(document.getElementById('apLatNS').value,val('apLatDeg'),val('apLatMin'),'N');
+ const lon=signedDM(document.getElementById('apLonEW').value,val('apLonDeg'),val('apLonMin'),'E');
+ const A=calculateBody('a',lat,lon), B=calculateBody('b',lat,lon);
+ let html=`<b>推測地点</b><br>l = ${document.getElementById('apLatNS').value} ${fmtDM(Math.abs(lat))}<br>L = ${document.getElementById('apLonEW').value} ${fmtDM(Math.abs(lon))}<br><br>`;
+ for(const [name,o] of [['天体 A',A],['天体 B',B]]){
+  if(!o){html+=`<b>${name}</b>: 未入力<br><br>`;continue}
+  const sign=o.I>=0?'sign-plus':'sign-minus';
+  const azRule=o.quadrant==='NE'?`Az = Z = ${fmtDM(o.Z)} = ${o.Az.toFixed(1)}°`:o.quadrant==='SE'?`Az = 180°-00.0' − Z = 180°-00.0' − ${fmtDM(o.Z)} = ${o.Az.toFixed(1)}°`:o.quadrant==='SW'?`Az = 180°-00.0' + Z = 180°-00.0' + ${fmtDM(o.Z)} = ${o.Az.toFixed(1)}°`:`Az = 360°-00.0' − Z = 360°-00.0' − ${fmtDM(o.Z)} = ${o.Az.toFixed(1)}°`;
+  html+=`<b>${name}</b><br><br>`+
+  `<b>① 地方時角 h</b><br>h = hG ± L<br>${lon>=0?'経度がEなのでプラス（+）':'経度がWなのでマイナス（-）'}<br>= ${fmtDM(o.hG)} ${lon>=0?'+':'-'} ${fmtDM(Math.abs(lon))}<br>${hourAngleAdjustmentText(o.hG+lon)}<b>h = ${fmtDM(o.h)}</b><br><br>`+
+  `<b>② 計算高度 Ac</b><br>sin Ac = sin(l) × sin(d) + cos(l) × cos(d) × cos(h)<br>`+
+  `= sin(${fmtSignedDM(lat)}) × sin(${fmtSignedDM(o.dec)}) + cos(${fmtSignedDM(lat)}) × cos(${fmtSignedDM(o.dec)}) × cos(${fmtDM(o.h)})<br>`+
+  `= ${o.sinAc.toFixed(8)}<br>Ac = sin⁻¹(${o.sinAc.toFixed(8)}) = <b>${fmtDM(o.Ac)}</b><br><br>`+
+  `<b>③ 方位角 Az</b><br>cos Z = {sin(d) − sin(l) × sin(Ac)} ÷ {cos(l) × cos(Ac)}<br>`+
+  `= {sin(${fmtSignedDM(o.dec)}) − sin(${fmtSignedDM(lat)}) × sin(${fmtSignedDM(o.Ac)})} ÷ {cos(${fmtSignedDM(lat)}) × cos(${fmtSignedDM(o.Ac)})}<br>`+
+  `= ${o.cosZ.toFixed(8)}<br>Z = cos⁻¹(${o.cosZ.toFixed(8)}) = ${fmtDM(o.Z)}<br>`+
+  `h = ${fmtDM(o.h)} → ${o.ew}、d = ${o.dec>=0?'N':'S'} ${fmtDM(Math.abs(o.dec))} → ${o.ns}<br>`+
+  `符号 = <b>${o.quadrant}</b><br>${azRule}<br>Az = <b>${o.azText}</b><br><br>`+
+  `<b>④ 高度改正</b><br>Ho = 測高度 + 高度改正値<br>= ${fmtDM(o.Hs)} ${o.correction>=0?'+':'−'} ${Math.abs(o.correction).toFixed(1)}'<br>= <b>${fmtDM(o.Ho)}</b><br><br>`+
+  `<b>⑤ インターセプト I</b><br>I = Ho − Ac<br>= ${fmtDM(o.Ho)} − ${fmtDM(o.Ac)}<br>= <b class="${sign}">${fmtI(o.I)}</b><br><br>`;
+ }
+ let summary='<b>最終結果まとめ（Ac・Az・I）</b><br><br>';
+ for(const [name,o] of [['天体 A',A],['天体 B',B]]){
+  if(!o){summary+=`<b>${name}</b>：未入力<br><br>`;continue;}
+  summary+=`<b>${name}</b><br>Ac：<b>${fmtDM(o.Ac)}</b><br>Az：<b>${o.azText}</b><br>I：<b>${fmtI(o.I)}</b><br><br>`;
+ }
+ document.getElementById('result').innerHTML=summary+'<hr><b>計算過程</b><br><br>'+html;
+}
+
+document.addEventListener('input',e=>{if(e.target.matches('input,select'))calcAll()});
+document.addEventListener('change',e=>{if(e.target.matches('input,select'))calcAll()});
+document.addEventListener('keydown',e=>{if(e.key!=='Enter')return;e.preventDefault();const items=[...document.querySelectorAll('input:not([readonly]),select,button')].filter(x=>!x.disabled);const i=items.indexOf(document.activeElement);if(i>=0&&i<items.length-1)items[i+1].focus()});
+/* iPhoneでページを開いた直後の自動フォーカスを抑止 */
+</script>
+
+<script>
+function showMode(id){
+
+ document.getElementById('menuScreen')
+ .classList.add('hidden');
+
+ document.getElementById('kaigishiMode')
+ .classList.add('hidden');
+
+ document.getElementById('trainingMode')
+ .classList.add('hidden');
+ document.getElementById('starMode')?.classList.add('hidden');
+ document.getElementById('sunriseMode')?.classList.add('hidden');
+
+ const gc=
+ document.getElementById(
+ 'greatCircleMode'
+ );
+
+ if(gc){
+  gc.classList.add('hidden');
+ }
+ const cp=document.getElementById('compositeMode');
+ if(cp) cp.classList.add('hidden');
+
+ document
+ .getElementById(id)
+ .classList.remove('hidden');
+
+ window.scrollTo(0,0);
+}
+
+function showMenu(){
+
+ document.getElementById('kaigishiMode')
+ .classList.add('hidden');
+
+ document.getElementById('trainingMode')
+ .classList.add('hidden');
+ document.getElementById('starMode')?.classList.add('hidden');
+ document.getElementById('sunriseMode')?.classList.add('hidden');
+
+ const gc=
+ document.getElementById(
+ 'greatCircleMode'
+ );
+
+ if(gc){
+  gc.classList.add('hidden');
+ }
+ const cp=document.getElementById('compositeMode');
+ if(cp) cp.classList.add('hidden');
+
+ document.getElementById('menuScreen')
+ .classList.remove('hidden');
+
+ window.scrollTo(0,0);
+}
+let drLat=0,drLon=0;
+function dmToDecimal2(dir,d,m){let v=Number(d)+Number(m)/60;if(dir==='S'||dir==='W')v=-v;return v}
+function decimalToDM2(v,isLat){let dir=isLat?(v>=0?'N':'S'):(v>=0?'E':'W');v=Math.abs(v);let d=Math.floor(v),m=(v-d)*60;return dir+' '+d+'°-'+m.toFixed(1)+"'"}
+
+let stDRLat=0, stDRLon=0;
+function calcStarDR(){
+ const lat=dmToDecimal2(stLatNS.value,stLatDeg.value,stLatMin.value), lon=dmToDecimal2(stLonEW.value,stLonDeg.value,stLonMin.value);
+ let dlat=0,dep=0,detail=''; const ds=document.querySelectorAll('#starMode .stDist'),cs=document.querySelectorAll('#starMode .stCo');
+ for(let i=0;i<ds.length;i++){const dist=Number(ds[i].value||0),co=Number(cs[i].value||0),a=dist*Math.cos(degToRad(co)),b=dist*Math.sin(degToRad(co));dlat+=a;dep+=b;if(dist||co)detail+=`${i+1}航程：D.lat = ${a.toFixed(2)}′、Dep. = ${b.toFixed(2)}′<br>`;}
+ stDRLat=lat+dlat/60;const mid=(lat+stDRLat)/2,dlon=dep/Math.cos(degToRad(mid));stDRLon=lon+dlon/60;
+ stDrResult.innerHTML=`<b>D.R.P.計算結果</b><br>D.lat：${dlat.toFixed(2)}′<br>Dep.：${dep.toFixed(2)}′<br>Mid.lat：${decimalToDM2(mid,true)}<br>D.Long：${dlon.toFixed(2)}′<br><b>D.R.P.緯度：${decimalToDM2(stDRLat,true)}<br>D.R.P.経度：${decimalToDM2(stDRLon,false)}</b><br><br>${detail}`;
+}
+function starUT(){let t=Number(stShipHour.value||0)*60+Number(stShipMinute.value||0),sec=Number(stShipSecond.value||0),c=Number(stCorrHour.value||0)*60+Number(stCorrMinute.value||0);t+=stTimeSign.value==='+'?c:-c;t=((t%1440)+1440)%1440;stJST.value=String(Math.floor(t/60)).padStart(2,'0')+':'+String(Math.floor(t%60)).padStart(2,'0')+':'+String(Math.floor(sec)).padStart(2,'0');t=(t-540+1440)%1440;stUT.value=String(Math.floor(t/60)).padStart(2,'0')+':'+String(Math.floor(t%60)).padStart(2,'0')+':'+String(Math.floor(sec)).padStart(2,'0');}
+function calcThreeStars(){
+ if(!stDrResult.innerHTML){alert('先にD.R.P.計算をしてください。');return;}
+ starUT();
+ const l=stDRLat, lon=stDRLon;
+ let summary='';
+ for(let i=1;i<=5;i++){
+  const ids=['stAriesGhaDeg'+i,'stAriesGhaMin'+i,'stShaDeg'+i,'stShaMin'+i,'stDecDeg'+i,'stDecMin'+i,'stCorr'+i,'stAoDeg'+i,'stAoMin'+i];
+  const vals=ids.map(id=>document.getElementById(id).value.trim());
+  if(vals.every(v=>v==='')){
+   ['stH','stAc','stAcP','stAz','stI'].forEach(prefix=>document.getElementById(prefix+i).value='');
+   document.getElementById('stResult'+i).innerHTML='未入力';
+   continue;
+  }
+  const num=(id)=>Number(document.getElementById(id).value||0);
+  const gha=num('stAriesGhaDeg'+i)+num('stAriesGhaMin'+i)/60;
+  const sha=num('stShaDeg'+i)+num('stShaMin'+i)/60;
+  const dec=dmToDecimal2(document.getElementById('stDecNS'+i).value,num('stDecDeg'+i),num('stDecMin'+i));
+
+  // D.R.P.経度：東経を＋、西経を－として加算し、360°範囲に正規化
+  let h=gha+sha+lon;
+  while(h>=360) h-=360;
+  while(h<0) h+=360;
+
+  const sinAc=Math.max(-1,Math.min(1,
+   Math.sin(degToRad(l))*Math.sin(degToRad(dec))+
+   Math.cos(degToRad(l))*Math.cos(degToRad(dec))*Math.cos(degToRad(h))
+  ));
+  const ac=radToDeg(Math.asin(sinAc));
+
+  // Corr.は分（′）なので、度に直してAcに加減する。入力値の符号をそのまま反映。
+  const corr=num('stCorr'+i);
+  const acP=ac+corr/60;
+  const ao=num('stAoDeg'+i)+num('stAoMin'+i)/60;
+
+  // 方位角は改正計算高度Ac'を用いる
+  let cosAz=(Math.sin(degToRad(dec))-Math.sin(degToRad(l))*Math.sin(degToRad(acP)))/
+    (Math.cos(degToRad(l))*Math.cos(degToRad(acP)));
+  cosAz=Math.max(-1,Math.min(1,cosAz));
+  const z=radToDeg(Math.acos(cosAz));
+  let az=Math.sin(degToRad(h))>0 ? 360-z : z;
+
+  // AoとAc'はいずれも度。差を分に換算してIを求める。
+  const I=(ao-acP)*60;
+
+  document.getElementById('stH'+i).value=formatDegreeMinute2(h);
+  document.getElementById('stAc'+i).value=formatDegreeMinute2(ac);
+  document.getElementById('stAcP'+i).value=formatDegreeMinute2(acP);
+  document.getElementById('stAz'+i).value=az.toFixed(1)+'°';
+  document.getElementById('stI'+i).value=I.toFixed(1)+'′';
+
+  document.getElementById('stResult'+i).innerHTML=
+   `<b>① 地方時角 h</b><br>`+
+   `公式：h = Aries GHA + S.H.A. ± D.R.P.経度（E：＋、W：−）<br>`+
+   `代入：${gha.toFixed(4)}° + ${sha.toFixed(4)}° ${lon>=0?'+':'−'} ${Math.abs(lon).toFixed(4)}°<br>`+
+   `= <b>${formatDegreeMinute2(h)}</b><br><br>`+
+   `<b>② 計算高度 Ac</b><br>`+
+   `公式：sin Ac = sin l × sin d + cos l × cos d × cos h<br>`+
+   `代入：sin(${l.toFixed(6)}°) × sin(${dec.toFixed(6)}°) + cos(${l.toFixed(6)}°) × cos(${dec.toFixed(6)}°) × cos(${h.toFixed(6)}°)<br>`+
+   `= ${sinAc.toFixed(8)}<br>`+
+   `Ac = sin⁻¹(${sinAc.toFixed(8)}) = <b>${formatDegreeMinute2(ac)}</b><br><br>`+
+   `<b>③ 改正計算高度 Ac’</b><br>`+
+   `Ac’ = Ac ${corr>=0?'+':'−'} Corr. ÷ 60（Corr.は分′、Acは度°）<br>`+
+   `= ${ac.toFixed(6)}° ${corr>=0?'+':'−'} ${Math.abs(corr).toFixed(2)}′ ÷ 60<br>`+
+   `= <b>${formatDegreeMinute2(acP)}</b><br><br>`+
+   `<b>④ 方位角 Az</b><br>`+
+   `cos Az = {sin d − sin l × sin Ac’} ÷ {cos l × cos Ac’}<br>`+
+   `= {sin(${dec.toFixed(6)}°) − sin(${l.toFixed(6)}°) × sin(${acP.toFixed(6)}°)} ÷ {cos(${l.toFixed(6)}°) × cos(${acP.toFixed(6)}°)}<br>`+
+   `= ${cosAz.toFixed(8)}<br>`+
+   `Az = cos⁻¹(${cosAz.toFixed(8)}) = <b>${az.toFixed(1)}°</b><br><br>`+
+   `<b>⑤ インターセプト I</b><br>`+
+   `I = Ao − Ac’（度の差を分′に換算）<br>`+
+   `= (${ao.toFixed(6)}° − ${acP.toFixed(6)}°) × 60<br>`+
+   `= <b>${I.toFixed(1)}′</b>`;
+ }
+}
+function resetStar(){
+ document.querySelectorAll('#starMode input').forEach(e=>e.value='');
+ document.querySelectorAll('#starMode select').forEach(e=>e.selectedIndex=0);
+ document.getElementById('stDrResult').innerHTML='';
+ for(let i=1;i<=5;i++){
+  ['stResult','stH','stAc','stAcP','stAz','stI'].forEach(prefix=>{
+   const el=document.getElementById(prefix+i);
+   if(el){if(el.tagName==='INPUT')el.value='';else el.innerHTML='';}
+  });
+ }
+ stDRLat=stDRLon=0;
+}
+function calcDeltaH(){}
+function calcDR(){let lm=Number(latMin.value||0),om=Number(lonMin.value||0);let lat=dmToDecimal2(latNS.value,latDeg.value,lm),lon=dmToDecimal2(lonEW.value,lonDeg.value,om);let sd=0,sp=0,detail='';let ds=document.querySelectorAll('#trainingMode .dist'),cs=document.querySelectorAll('#trainingMode .co');for(let i=0;i<ds.length;i++){let dist=Number(ds[i].value||0),co=Number(cs[i].value||0),dl=dist*Math.cos(degToRad(co)),dep=dist*Math.sin(degToRad(co));sd+=dl;sp+=dep;if(dist!==0||co!==0)detail+=`<b>${i+1}航程</b><br>D.lat = Dist × Cos(Co.) = ${dist.toFixed(2)} × Cos(${co.toFixed(2)}°) = ${dl.toFixed(2)}'<br>Dep. = Dist × Sin(Co.) = ${dist.toFixed(2)} × Sin(${co.toFixed(2)}°) = ${dep.toFixed(2)}'<br><br>`}drLat=lat+sd/60;let mid=(lat+drLat)/2,dlon=sp/Math.cos(degToRad(mid));drLon=lon+dlon/60;window.currentDRLon=drLon;drResult.innerHTML=`<b>推測船位計算結果</b><br><br>D.lat = ${sd.toFixed(2)}'<br>Dep. = ${sp.toFixed(2)}'<br>Mid.lat = ${decimalToDM2(mid,true)}<br>D.Long = ${dlon.toFixed(2)}'<br>DR緯度 = ${decimalToDM2(drLat,true)}<br>DR経度 = ${decimalToDM2(drLon,false)}<br><br><b>計算過程</b><br><br>${detail}<b>Mid.lat の計算</b><br>Mid.lat = (l₁ + l₂) ÷ 2<br>= (${lat.toFixed(4)}° + ${drLat.toFixed(4)}°) ÷ 2<br>= ${decimalToDM2(mid,true)}<br><br><b>D.Long の計算</b><br>D.Long. = Dep. ÷ Cos(Mid.lat)<br>= ${sp.toFixed(2)}' ÷ Cos(${mid.toFixed(4)}°)<br>= ${dlon.toFixed(2)}'<br><br><b>DR経度の計算</b><br>L₂ = L₁ ± D.Long<br>= ${lon.toFixed(4)}° ${dlon>=0?'+':'-'} ${Math.abs(dlon/60).toFixed(4)}°<br>= ${decimalToDM2(drLon,false)}`;calcH()}
+
+function calcUT(){
+ // 船内時に時刻改正を加減して日本時を求め、さらに9時間引いてUTを求める
+ let h=Number(document.getElementById('shipHour')?.value||0);
+ let m=Number(document.getElementById('shipMinute')?.value||0);
+ let sec=Number(document.getElementById('shipSecond')?.value||0);
+ let ch=Number(document.getElementById('timeCorrHour')?.value||0);
+ let cm=Number(document.getElementById('timeCorrMinute')?.value||0);
+ let total=h*60+m;
+ if((document.getElementById('timeCorrSign')?.value||'+')==='+') total+=ch*60+cm;
+ else total-=ch*60+cm;
+ // 日本時（24時間内に調整）
+ total=((total%1440)+1440)%1440;
+ let jh=Math.floor(total/60), jm=total%60;
+ let jst=`${String(jh).padStart(2,'0')}:${String(jm).padStart(2,'0')}:${String(Math.floor(sec)).padStart(2,'0')}`;
+ const jstEl=document.getElementById('jstTime'); if(jstEl) jstEl.value=jst;
+ // 日本時から9時間引いて世界時(UT)
+ total-=540;
+ total=((total%1440)+1440)%1440;
+ let uh=Math.floor(total/60), um=total%60;
+ let out=`${String(uh).padStart(2,'0')}:${String(um).padStart(2,'0')}:${String(Math.floor(sec)).padStart(2,'0')}`;
+ const el=document.getElementById('utTime'); if(el) el.value=out;
+ return out;
+}
+function calcH(){let gm=Number(ghaMin.value||0),gha=Number(ghaDeg.value||0)+gm/60,h=gha+(window.currentDRLon||0);while(h>=360)h-=360;while(h<0)h+=360;hValue.value=h.toFixed(4);return h}
+function formatDegreeMinute2(v){let d=Math.floor(Math.abs(v)),m=(Math.abs(v)-d)*60;return d+'°-'+m.toFixed(1)+"'"}
+function aoVal(i){let d=Number(document.getElementById('ao'+i+'Deg').value||0),m=Number(document.getElementById('ao'+i+'Min').value||0);return d+m/60}
+function calcAstro(){let dm=Number(decMin.value||0),dc=dmToDecimal2(decNS.value,decDeg.value,dm),h=calcH(),c=Number(corr.value||0),l=drLat;let s=Math.sin(degToRad(l))*Math.sin(degToRad(dc))+Math.cos(degToRad(l))*Math.cos(degToRad(dc))*Math.cos(degToRad(h));s=Math.max(-1,Math.min(1,s));let Ac=radToDeg(Math.asin(s)),AcP=Ac-c/60,ca=(Math.sin(degToRad(dc))-Math.sin(degToRad(l))*Math.sin(degToRad(AcP)))/(Math.cos(degToRad(l))*Math.cos(degToRad(AcP)));ca=Math.max(-1,Math.min(1,ca));let Az=radToDeg(Math.acos(ca)),dh1=Number(deltaHObs1.value||0),dh2=Number(deltaHObs2.value||0),da1=Math.sin(degToRad(Az))+Math.cos(degToRad(l))*dh1/4,da2=Math.sin(degToRad(Az))+Math.cos(degToRad(l))*dh2/4;deltaA1.value=da1.toFixed(1);deltaA2.value=da2.toFixed(1);let ac1=AcP,ac2=ac1+da1/60,ac3=ac1+da2/60,i_1=(aoVal(1)-ac1)*60,i_2=(aoVal(2)-ac2)*60,i_3=(aoVal(3)-ac3)*60,av=(i_1+i_2+i_3)/3;i1.value=i_1.toFixed(1);i2.value=i_2.toFixed(1);i3.value=i_3.toFixed(1);averageI.value=av.toFixed(1);hValue.value=formatDegreeMinute2(h);astroResult.innerHTML=`<b>天測計算結果</b><br><br>Ac = ${formatDegreeMinute2(Ac)}<br>①Ac' = ${formatDegreeMinute2(ac1)}<br>②Ac' = ${formatDegreeMinute2(ac2)}<br>③Ac' = ${formatDegreeMinute2(ac3)}<br><br>Az = ${Az.toFixed(1)}°<br><br>①Δa = ${da1.toFixed(4)}<br>②Δa = ${da2.toFixed(4)}<br><br>①I = ${i_1.toFixed(1)}'<br>②I = ${i_2.toFixed(1)}'<br>③I = ${i_3.toFixed(1)}'<br>平均I = ${av.toFixed(1)}'<br><br><b>計算過程</b><br><br><b>①Acの計算</b><br>Sin(Ac) = Sin(l) × Sin(d) ＋ Cos(l) × Cos(d) × Cos(h)<br>= Sin(${l.toFixed(4)}°) × Sin(${dc.toFixed(4)}°) ＋ Cos(${l.toFixed(4)}°) × Cos(${dc.toFixed(4)}°) × Cos(${h.toFixed(4)}°)<br>= ${s.toFixed(8)}<br>Ac = Sin⁻¹(${s.toFixed(8)}) = ${formatDegreeMinute2(Ac)}<br><br><b>②Ac'の計算</b><br>Ac' = Ac − Corr. ÷ 60<br>= ${Ac.toFixed(6)}° − ${c.toFixed(4)}′ ÷ 60<br>= ${formatDegreeMinute2(AcP)}<br><br><b>③Azの計算</b><br>Cos(Az) = {Sin(d) − Sin(l) × Sin(Ac')} ÷ {Cos(l) × Cos(Ac')}<br>= ${ca.toFixed(8)}<br>Az = Cos⁻¹(${ca.toFixed(8)}) = ${Az.toFixed(1)}°<br><br><b>④Δaの計算</b><br>①Δa = Sin(Az) ＋ Cos(l) × Δh ÷ 4 = ${da1.toFixed(8)}<br>②Δa = Sin(Az) ＋ Cos(l) × Δh ÷ 4 = ${da2.toFixed(8)}<br><br><b>⑤Iの計算</b><br>①I = (①Ao − ①Ac') × 60 = ${i_1.toFixed(2)}'<br>②I = (②Ao − ②Ac') × 60 = ${i_2.toFixed(2)}'<br>③I = (③Ao − ③Ac') × 60 = ${i_3.toFixed(2)}'<br><br><b>⑥平均I</b><br>= (${i_1.toFixed(2)} ＋ ${i_2.toFixed(2)} ＋ ${i_3.toFixed(2)}) ÷ 3 = ${av.toFixed(2)}'`}
+document.addEventListener('input',function(e){if(e.target.closest('#trainingMode')){calcUT();calcH()}});
+document.addEventListener('change',function(e){if(e.target.closest('#trainingMode')){calcUT();calcH()}});
+</script>
+<script>
+function resetPanel(panelId){
+  const panel=document.getElementById(panelId);
+  panel.querySelectorAll('input').forEach(el=>{
+    if(el.readOnly){el.value='';return;}
+    if(el.type==='number'||el.type==='text'||!el.type){el.value='';}
+  });
+  panel.querySelectorAll('select').forEach(el=>el.selectedIndex=0);
+  panel.querySelectorAll('.result').forEach(el=>el.innerHTML='');
+}
+function resetKaigishi(){
+  resetPanel('kaigishiMode');
+  ['aCorrection','bCorrection'].forEach(id=>{const el=document.getElementById(id);if(el)el.value='';});
+  const r=document.getElementById('result');if(r)r.innerHTML='数値を入力してください。';
+  const f=document.getElementById('apLatDeg');if(f)f.focus();
+}
+function resetTraining(){
+  resetPanel('trainingMode');
+  const c=document.getElementById('corr');if(c)c.value='0';
+  drLat=0;drLon=0;window.currentDRLon=0;
+  const f=document.getElementById('latDeg');if(f)f.focus();
+}
+</script><script>
+document.querySelectorAll('input:not([readonly])').forEach(el=>{
+  el.autocomplete='off';
+  el.autocorrect='off';
+  el.spellcheck=false;
+  el.addEventListener('input',function(){
+    let v=this.value.replace(/[^0-9.\-]/g,'');
+    const neg=v.startsWith('-');
+    v=(neg?'-':'')+v.replace(/-/g,'').replace(/(\..*)\./g,'$1');
+    this.value=v;
+  });
+});function gcDM(dir,d,m,pos){
+    let v =
+        Number(d || 0)
+        +
+        Number(m || 0) / 60;
+
+    return dir === pos ? v : -v;
+}
+
+// 針路を N/S と E/W の組み合わせで度・分表示
+function formatCourse(bearing){
+    bearing = (bearing + 360) % 360;
+
+    let ns, ew, angle;
+
+    if(bearing < 90){
+        ns = 'N';
+        ew = 'E';
+        angle = bearing;
+    }else if(bearing < 180){
+        ns = 'S';
+        ew = 'E';
+        angle = 180 - bearing;
+    }else if(bearing < 270){
+        ns = 'S';
+        ew = 'W';
+        angle = bearing - 180;
+    }else{
+        ns = 'N';
+        ew = 'W';
+        angle = 360 - bearing;
+    }
+
+    return `${ns}${angle.toFixed(1)}°${ew}`;
+}
+
+function formatBearing360(bearing){
+    bearing = (bearing + 360) % 360;
+    const totalMinutes = Math.round(bearing * 60 * 10) / 10;
+    let degrees = Math.floor(totalMinutes / 60);
+    let minutes = totalMinutes - degrees * 60;
+    if(minutes >= 60){ degrees++; minutes = 0; }
+    degrees = degrees % 360;
+    return `＜${String(Math.round(bearing)).padStart(3,'0')}°＞`;
+}
+
+function bearingConversion(bearing){
+    bearing = (bearing + 360) % 360;
+    let quadrant, angle, formula;
+    if(bearing < 90){
+        quadrant = 'NE'; angle = bearing;
+        formula = `NE：そのまま = ${angle.toFixed(1)}°`; 
+    }else if(bearing < 180){
+        quadrant = 'SE'; angle = 180 - bearing;
+        formula = `SE：180° − ${angle.toFixed(1)}° = ${formatBearing360(bearing)}`;
+    }else if(bearing < 270){
+        quadrant = 'SW'; angle = bearing - 180;
+        formula = `SW：180° + ${angle.toFixed(1)}° = ${formatBearing360(bearing)}`;
+    }else{
+        quadrant = 'NW'; angle = 360 - bearing;
+        formula = `NW：360° − ${angle.toFixed(1)}° = ${formatBearing360(bearing)}`;
+    }
+    return { quadrant, angle, formula, full: formatBearing360(bearing) };
+}
+
+function gcCoord(v, isLat){
+    const dir = isLat ? (v >= 0 ? 'N' : 'S') : (v >= 0 ? 'E' : 'W');
+    return `${dir} ${fmtDM(Math.abs(v))}`;
+}
+
+// 大圏航法用：度・分と方位記号を付けて表示
+function gcDMSymbol(v, positive, negative){
+    const dir = v >= 0 ? positive : negative;
+    const a = Math.abs(v);
+    const d = Math.floor(a);
+    const m = Math.round((a - d) * 600) / 10;
+    const dd = String(d + (m >= 60 ? 1 : 0)).padStart(3, '0');
+    const mm = m >= 60 ? 0 : m;
+    return `${dd}°-${mm.toFixed(1)}'${dir}`;
+}
+function gcDMPlain(v){
+    const a = Math.abs(v);
+    const d = Math.floor(a);
+    let m = Math.round((a - d) * 600) / 10;
+    let dd = d;
+    if(m >= 60){ dd++; m = 0; }
+    return `${String(dd).padStart(3,'0')}°-${m.toFixed(1)}'`;
+}
+
+function calcGreatCircle(){
+
+    const l1 = gcDM(
+        gcLat1NS.value,
+        gcLat1Deg.value,
+        gcLat1Min.value,
+        'N'
+    );
+
+    const l2 = gcDM(
+        gcLat2NS.value,
+        gcLat2Deg.value,
+        gcLat2Min.value,
+        'N'
+    );
+
+    const L1 = gcDM(
+        gcLon1EW.value,
+        gcLon1Deg.value,
+        gcLon1Min.value,
+        'E'
+    );
+
+    const L2 = gcDM(
+        gcLon2EW.value,
+        gcLon2Deg.value,
+        gcLon2Min.value,
+        'E'
+    );
+
+    const meridianDeg = Number(gcMeridian.value || 0);
+    const meridian = gcMeridianEW.value === 'W' ? -meridianDeg : meridianDeg;
+
+    // D.Long.（小さい方の角度）
+    let dLong = Math.abs(L2 - L1);
+    if(dLong > 180){
+        dLong = 360 - dLong;
+    }
+
+    // 大圏距離
+    let cosd =
+        Math.sin(rad(l1)) * Math.sin(rad(l2))
+        + Math.cos(rad(l1)) * Math.cos(rad(l2)) * Math.cos(rad(dLong));
+
+    cosd = clamp(cosd);
+
+    let d = deg(Math.acos(cosd));
+
+    if(!Number.isFinite(d) || d < 1e-8){
+        gcResult.innerHTML = '出発地点と到着地点が同じか、計算できない入力です。緯度・経度を確認してください。';
+        return;
+    }
+
+    // ほぼ正反対の地点では大圏の針路が一意に定まらない
+    if(Math.abs(Math.PI - rad(d)) < 1e-10){
+        gcResult.innerHTML = '出発地点と到着地点がほぼ正反対のため、針路を一意に計算できません。';
+        return;
+    }
+
+    const distance = d * 60;
+
+    // D.Long. の方向を保った経度差
+    let signedDLong = L2 - L1;
+    if(signedDLong > 180) signedDLong -= 360;
+    if(signedDLong < -180) signedDLong += 360;
+
+    // 出発針路（A地点での初期方位）
+    let departureBearing = deg(Math.atan2(
+        Math.sin(rad(signedDLong)) * Math.cos(rad(l2)),
+        Math.cos(rad(l1)) * Math.sin(rad(l2))
+        - Math.sin(rad(l1)) * Math.cos(rad(l2)) * Math.cos(rad(signedDLong))
+    ));
+    departureBearing = (departureBearing + 360) % 360;
+
+    // 到着針路（B地点で進行方向に向いたときの方位）
+    let arrivalBearing = deg(Math.atan2(
+        Math.sin(rad(signedDLong)) * Math.cos(rad(l1)),
+        Math.cos(rad(l1)) * Math.sin(rad(l2)) * Math.cos(rad(signedDLong))
+        - Math.sin(rad(l1)) * Math.cos(rad(l2))
+    ));
+    arrivalBearing = (arrivalBearing + 360) % 360;
+
+    // 頂点緯度・頂点経度（元の計算を維持）
+    let sinX =
+        Math.cos(rad(l2)) * Math.sin(rad(dLong)) / Math.sin(rad(d));
+    sinX = clamp(sinX);
+    let X = deg(Math.asin(sinX));
+
+    let sinY =
+        Math.cos(rad(l1)) * Math.sin(rad(dLong)) / Math.sin(rad(d));
+    sinY = clamp(sinY);
+    let Y = deg(Math.asin(sinY));
+
+    let cosLv = Math.sin(rad(X)) * Math.cos(rad(l1));
+    cosLv = clamp(cosLv);
+    const lvAbs = deg(Math.acos(cosLv));
+    // 出発点・到着点が同じ半球なら、その半球を頂点緯度の符号にする。
+    // 異なる半球の場合は、出発針路の南北成分で符号を判定する。
+    let lv;
+    if(l1 >= 0 && l2 >= 0){
+        lv = lvAbs;
+    }else if(l1 < 0 && l2 < 0){
+        lv = -lvAbs;
+    }else{
+        lv = Math.cos(rad(departureBearing)) >= 0 ? lvAbs : -lvAbs;
+    }
+
+    let temp = Math.tan(rad(l1)) / Math.tan(rad(lv));
+    temp = clamp(temp);
+    let DLong2 = deg(Math.acos(temp));
+
+    // L1の東西と出発進路の東西を比較して頂点経度を求める
+    const courseEW = departureBearing > 0 && departureBearing < 180 ? 'E' : 'W';
+    const lonEW = L1 >= 0 ? 'E' : 'W';
+    const sameEW = courseEW === lonEW;
+    const lvBase = sameEW ? Math.abs(L1) + DLong2 : Math.abs(L1) - DLong2;
+    const lvSigned = (lonEW === 'E' ? 1 : -1) * lvBase;
+    // 180度を超えたら360度から引き、東西を反転する
+    const lvWrapped = Math.abs(lvSigned) > 180;
+    const Lv = ((lvSigned + 180) % 360 + 360) % 360 - 180;
+    const lvStep = lvWrapped
+        ? `180°を超えるため 360° − ${fmtDM(Math.abs(lvSigned))} = ${fmtDM(Math.abs(Lv))}、符号を反転<br>`
+        : '';
+
+    let crossLat = deg(Math.atan(
+        Math.tan(rad(lv)) * Math.cos(rad(Lv - meridian))
+    ));
+
+    const depY = Math.sin(rad(signedDLong)) * Math.cos(rad(l2));
+    const depX = Math.cos(rad(l1)) * Math.sin(rad(l2))
+        - Math.sin(rad(l1)) * Math.cos(rad(l2)) * Math.cos(rad(signedDLong));
+    const arrY = Math.sin(rad(signedDLong)) * Math.cos(rad(l1));
+    const arrX = Math.cos(rad(l1)) * Math.sin(rad(l2)) * Math.cos(rad(signedDLong))
+        - Math.sin(rad(l1)) * Math.cos(rad(l2));
+
+    // 出発進路・到着進路の正弦公式
+    // sin X = cos l2 × sin ΔL ÷ sin d
+    // sin Y = cos l1 × sin ΔL ÷ sin d
+    const depSinCourse = clamp(
+        Math.cos(rad(l2)) * Math.sin(rad(signedDLong)) / Math.sin(rad(d))
+    );
+    const arrSinCourse = clamp(
+        Math.cos(rad(l1)) * Math.sin(rad(signedDLong)) / Math.sin(rad(d))
+    );
+    const depCourseAngle = deg(Math.asin(depSinCourse));
+    const arrCourseAngle = deg(Math.asin(arrSinCourse));
+
+    gcResult.innerHTML = `
+<hr>
+    <b>最終結果まとめ</b><br>
+    大圏距離：${distance.toFixed(1)} NM<br>
+    出発進路：${bearingConversion(departureBearing).quadrant} <b>${formatBearing360(departureBearing)}</b><br>
+    到着進路：${bearingConversion(arrivalBearing).quadrant} <b>${formatBearing360(arrivalBearing)}</b><br>
+    頂点緯度：${gcDMSymbol(lv, 'N', 'S')}<br>
+    頂点経度：${gcCoord(Lv, false)}<br>
+    ${gcCoord(meridian, false)}子午線との交差緯度：${gcDMSymbol(crossLat, 'N', 'S')}<br><br>
+        <b>大圏航法計算結果（計算過程）</b>
+    <br><br>
+    <b>① 記号の定義</b><br>
+    出発地点Aの緯度を l₁、経度を L₁ とする。<br>
+    到着地点Bの緯度を l₂、経度を L₂ とする。<br>
+    経度差を ΔL、大圏距離の中心角を d とする。<br><br>
+
+    <b>② D.Long.</b><br>
+    D.Long. = L₂ − L₁<br>
+    = ${gcCoord(L2, false)} − (${gcCoord(L1, false)})<br>
+    = ${gcDMSymbol(signedDLong, 'E', 'W')}（計算には小さい方の角度 ${fmtDM(dLong)} を使用）<br><br>
+
+    <b>③ 大圏距離 d</b><br>
+    cos d = sin l₁ × sin l₂ + cos l₁ × cos l₂ × cos ΔL<br>
+    = sin(${fmtDM(l1)}) × sin(${fmtDM(l2)})<br>
+    ＋ cos(${fmtDM(l1)}) × cos(${fmtDM(l2)}) × cos(${fmtDM(dLong)})<br>
+    = ${cosd.toFixed(8)}<br>
+    d = cos⁻¹(${cosd.toFixed(8)}) = ${fmtDM(d)}<br>
+    大圏距離 = d × 60<br>
+    = ${fmtDM(d)} × 60<br>
+    = <b>${distance.toFixed(1)} NM</b><br><br>
+
+    <b>④ 出発進路 X</b><br>
+    sin X = cos l₂ × sin ΔL ÷ sin d<br>
+    = cos(${fmtDM(l2)}) × sin(${fmtDM(signedDLong)}) ÷ sin(${fmtDM(d)})<br>
+    = ${depSinCourse.toFixed(8)}<br>
+    X = sin⁻¹(${depSinCourse.toFixed(8)}) = ${fmtDM(depCourseAngle)}<br>
+    出発進路の象限：<b>${bearingConversion(departureBearing).quadrant}</b><br>
+    ${bearingConversion(departureBearing).quadrant}から全周方位へ変換：<br>
+    ${bearingConversion(departureBearing).formula}<br>
+    <b>出発進路 X = ${bearingConversion(departureBearing).full}</b><br><br>
+
+    <b>⑤ 到着進路 Y</b><br>
+    sin Y = cos l₁ × sin ΔL ÷ sin d<br>
+    = cos(${fmtDM(l1)}) × sin(${fmtDM(signedDLong)}) ÷ sin(${fmtDM(d)})<br>
+    = ${arrSinCourse.toFixed(8)}<br>
+    Y = sin⁻¹(${arrSinCourse.toFixed(8)}) = ${fmtDM(arrCourseAngle)}<br>
+    到着進路の象限：<b>${bearingConversion(arrivalBearing).quadrant}</b><br>
+    ${bearingConversion(arrivalBearing).quadrant}から全周方位へ変換：<br>
+    ${bearingConversion(arrivalBearing).formula}<br>
+    <b>到着進路 Y = ${bearingConversion(arrivalBearing).full}</b><br><br>
+
+    <b>⑥ 大圏の頂点緯度 lᵥ</b><br>
+    cos lᵥ = sin X × cos l₁<br>
+    = sin(${fmtDM(X)}) × cos(${fmtDM(l1)})<br>
+    = ${cosLv.toFixed(8)}<br>
+    lᵥ = cos⁻¹(${cosLv.toFixed(8)}) = <b>${gcDMSymbol(lv, 'N', 'S')}</b><br><br>
+
+    <b>⑦ 大圏の頂点経度 Lv</b><br>
+    cos ΔLong₂（L₁とLvの経度差）= tan l₁ ÷ tan lᵥ<br>
+    = tan(${fmtDM(l1)}) ÷ tan(${fmtDM(lv)})<br>
+    = ${temp.toFixed(8)}<br>
+    ΔLong₂ = cos⁻¹(${temp.toFixed(8)}) = ${fmtDM(DLong2)}<br>
+    L₁の符号：${lonEW}、出発進路の符号：${courseEW}（${sameEW ? '同符号' : '異符号'}）<br>
+    Lv = |L₁| ${sameEW ? '+' : '−'} ΔLong₂<br>
+    = ${fmtDM(Math.abs(L1))} ${sameEW ? '+' : '−'} ${fmtDM(DLong2)} = ${fmtDM(Math.abs(lvBase))}<br>
+    ${lvStep}Lv = <b>${gcCoord(Lv, false)}</b><br><br>
+
+    <b>⑧ 任意子午線との交差緯度</b><br>
+    tan l = tan lv × cos(Lv − 任意子午線)<br>
+    = tan(${fmtDM(lv)}) × cos(${fmtDM(Lv-meridian, true)})<br>
+    l = tan⁻¹(上記の値)<br>
+    = <b>${fmtDM(crossLat)}</b><br><br>
+
+
+    `;
+}
+
+function resetGreatCircle(){
+    document
+        .querySelectorAll('#greatCircleMode input')
+        .forEach(el => {
+            if(el.id === 'gcMeridian'){
+                el.value = '';
+            }else{
+                el.value = '';
+            }
+        });
+
+    document
+        .querySelectorAll('#greatCircleMode select')
+        .forEach(el => {
+            el.selectedIndex = 0;
+        });
+
+    gcResult.innerHTML = '数値を入力してください。';
+}
+</script>
+
+<script>
+function cpNum(id){return Number(document.getElementById(id).value||0);}
+function cpAngle(prefix,lat){
+ const dir=document.getElementById(prefix+(lat?'NS':'EW')).value;
+ const d=cpNum(prefix+'Deg'),m=cpNum(prefix+'Min'),max=lat?90:180;
+ if(d<0||d>max||m<0||m>=60||(d===max&&m>0)) throw Error((lat?'緯度':'経度')+'の入力範囲を確認してください。');
+ const v=d+m/60; return (dir===(lat?'N':'E'))?v:-v;
+}
+function cpNorm(x){return ((x+180)%360+360)%360-180;}
+function cpFmt(x){
+ let a=Math.abs(x),d=Math.floor(a+1e-10),m=Math.round((a-d)*600)/10;
+ if(m>=60){d++;m=0;} return `${String(d).padStart(3,'0')}°-${m.toFixed(1)}'`;
+}
+function cpCoord(x,lat){
+ const dir=lat?(x>=0?'N':'S'):(x>=0?'E':'W');
+ return `${dir} ${cpFmt(x)}`;
+}
+function calcComposite(){
+ const out=document.getElementById('cpResult');
+ try{
+  const l1=cpAngle('cpLat1',true),l2=cpAngle('cpLat2',true);
+  const L1=cpAngle('cpLon1',false),L2=cpAngle('cpLon2',false);
+  const lvAbs=cpNum('cpLimitDeg')+cpNum('cpLimitMin')/60;
+  const lv=document.getElementById('cpLimitNS').value==='N'?lvAbs:-lvAbs;
+  if(lvAbs<=0||lvAbs>=90||cpNum('cpLimitMin')<0||cpNum('cpLimitMin')>=60) throw Error('制限緯度は0°より大きく90°未満で入力してください。');
+  if(Math.sign(l1)!==Math.sign(lv)||Math.sign(l2)!==Math.sign(lv)) throw Error('A地点・B地点と制限緯度は同じ半球にしてください。');
+  if(Math.abs(l1)>lvAbs||Math.abs(l2)>lvAbs) throw Error('制限緯度はA地点・B地点の緯度以上に設定してください。');
+  const rad=x=>x*Math.PI/180,deg=x=>x*180/Math.PI,clamp=x=>Math.max(-1,Math.min(1,x));
+  const delta=cpNorm(L2-L1);
+  if(Math.abs(Math.abs(delta)-180)<1e-8) throw Error('経度差が180°の場合は航路方向を決められません。');
+  const dir=delta>=0?1:-1;
+  const l1a=Math.abs(l1),l2a=Math.abs(l2);
+  const r1=clamp(Math.tan(rad(l1a))/Math.tan(rad(lvAbs)));
+  const r2=clamp(Math.tan(rad(l2a))/Math.tan(rad(lvAbs)));
+  const dL1=deg(Math.acos(r1)),dL2=deg(Math.acos(r2));
+  // L2をAからの連続した経度に展開してからP2を求める
+  const L2u=L1+delta;
+  const P1u=L1+dir*dL1, P2u=L2u-dir*dL2;
+  const parallelDelta=dir*(P2u-P1u);
+  if(parallelDelta < -1e-7) throw Error('この制限緯度ではP₁とP₂の順序が逆です。制限緯度を確認してください。');
+  const dLon=Math.max(0,Math.round(parallelDelta*600)/600); // D.Longを0.1分単位に丸めて計算
+  const p1=deg(Math.acos(clamp(Math.sin(rad(l1a))/Math.sin(rad(lvAbs)))));
+  const p2=deg(Math.acos(clamp(Math.sin(rad(l2a))/Math.sin(rad(lvAbs)))));
+  const parallel=dLon*Math.cos(rad(lvAbs));
+  const n1=p1*60,nmMid=parallel*60,n2=p2*60,total=Number(n1.toFixed(2))+Number(nmMid.toFixed(2))+Number(n2.toFixed(2));
+  const P1=cpNorm(P1u),P2=cpNorm(P2u);
+  out.innerHTML=`
+  <div class="cp-summary" style="border:2px solid #2563eb;border-radius:12px;padding:14px;margin-bottom:18px;background:#eff6ff;color:#111827;">
+    <h3 style="margin:0 0 10px;">最終結果まとめ</h3>
+    <div style="font-size:15px;line-height:1.9;">
+      P₁の経度：<b>${cpCoord(P1,false)}</b><br>
+      P₂の経度：<b>${cpCoord(P2,false)}</b><br>
+      A〜P₁：<b>${n1.toFixed(2)} NM</b><br>
+      P₁〜P₂：<b>${nmMid.toFixed(2)} NM</b><br>
+      P₂〜B：<b>${n2.toFixed(2)} NM</b><br>
+      <div style="font-size:19px;margin-top:7px;">集成大圏航法の合計距離：<b>${total.toFixed(2)} NM</b></div>
+    </div>
+    <div class="note">制限緯度：${cpCoord(lv,true)}／航路方向：${dir>0?'東回り':'西回り'}</div>
+  </div>
+
+  <h3>集成大圏航法の模式図</h3>
+  <svg viewBox="0 0 620 260" role="img" aria-label="A地点からP1までの大圏航路、P1からP2までの制限緯度航路、P2からB地点までの大圏航路を示す模式図" style="width:100%;max-width:620px;height:auto;background:#f8fafc;border-radius:10px;border:1px solid #cbd5e1;">
+    <path d="M55 190 Q310 245 565 190" fill="none" stroke="#64748b" stroke-width="2"/>
+    <path d="M55 190 Q145 20 245 65" fill="none" stroke="#2563eb" stroke-width="4"/>
+    <path d="M245 65 Q390 40 475 65" fill="none" stroke="#16a34a" stroke-width="4"/>
+    <path d="M475 65 Q520 85 565 190" fill="none" stroke="#2563eb" stroke-width="4"/>
+    <path d="M245 65 Q250 125 245 190 M475 65 Q470 125 475 190" fill="none" stroke="#94a3b8" stroke-dasharray="5 5" stroke-width="1.5"/>
+    <path d="M245 65 L475 65" stroke="#16a34a" stroke-dasharray="4 4" stroke-width="1"/>
+    <circle cx="55" cy="190" r="6" fill="#1d4ed8"/><circle cx="245" cy="65" r="6" fill="#16a34a"/>
+    <circle cx="475" cy="65" r="6" fill="#16a34a"/><circle cx="565" cy="190" r="6" fill="#1d4ed8"/>
+    <g font-size="16" fill="#111827" font-weight="600">
+      <text x="38" y="215">A</text><text x="228" y="48">P₁</text><text x="461" y="48">P₂</text><text x="570" y="215">B</text>
+      <text x="115" y="105" fill="#1d4ed8">大圏航路</text><text x="315" y="48" fill="#15803d">制限緯度上の航路</text>
+      <text x="480" y="115" fill="#1d4ed8">大圏航路</text>
+      <text x="280" y="235" fill="#475569" font-size="13">※形状は計算の流れを示す模式図（縮尺不同）</text>
+    </g>
+  </svg>
+
+  <h3>記号の定義</h3>
+  <div style="line-height:1.9;padding:10px;background:#f8fafc;border-radius:8px;">
+    A地点の緯度を <b>l₁</b>、経度を <b>L₁</b> とする。<br>
+    B地点の緯度を <b>l₂</b>、経度を <b>L₂</b> とする。<br>
+    制限緯度を <b>lᵥ</b> とする。<br>
+    A地点から制限緯度に達する点を <b>P₁</b>、B地点から制限緯度に達する点を <b>P₂</b> とする。<br>
+    A〜P₁の経度差を <b>dL₁</b>、P₂〜Bの経度差を <b>dL₂</b> とする。
+  </div>
+
+  <h3>計算過程</h3>
+  <b>① A地点からP₁までの経度差 dL₁</b><br>
+  cos dL₁ = tan l₁ ÷ tan lᵥ<br>
+  = tan(${cpFmt(l1a)}) ÷ tan(${cpFmt(lvAbs)}) = ${r1.toFixed(8)}<br>
+  dL₁ = cos⁻¹(${r1.toFixed(8)}) = <b>${cpFmt(dL1)}</b><br><br>
+
+  <b>② P₁の経度</b><br>
+  L₁ ${dir>0?'+':'−'} dL₁ = ${cpCoord(L1,false)} ${dir>0?'+':'−'} ${cpFmt(dL1)}<br>
+  P₁ = <b>${cpCoord(P1,false)}</b><br><br>
+
+  <b>③ B地点からP₂までの経度差 dL₂</b><br>
+  cos dL₂ = tan l₂ ÷ tan lᵥ<br>
+  = tan(${cpFmt(l2a)}) ÷ tan(${cpFmt(lvAbs)}) = ${r2.toFixed(8)}<br>
+  dL₂ = cos⁻¹(${r2.toFixed(8)}) = <b>${cpFmt(dL2)}</b><br><br>
+
+  <b>④ P₂の経度</b><br>
+  L₂ ${dir>0?'−':'+'} dL₂ = ${cpCoord(L2,false)} ${dir>0?'−':'+'} ${cpFmt(dL2)}<br>
+  P₂ = <b>${cpCoord(P2,false)}</b><br><br>
+
+  <b>⑤ A〜P₁の大圏距離</b><br>
+  cos(AP₁) = sin l₁ ÷ sin lᵥ<br>
+  AP₁ = cos⁻¹(sin l₁ ÷ sin lᵥ) = ${p1.toFixed(4)}°<br>
+  AP₁ = ${p1.toFixed(4)} × 60 = <b>${n1.toFixed(2)} NM</b><br><br>
+
+  <b>⑥ P₁〜P₂の等緯度航路距離</b><br>
+  D.Long = ${cpFmt(dLon)}<br>
+  P₁P₂ = D.Long × cos lᵥ<br>
+  = ${cpFmt(dLon)} × cos(${cpFmt(lvAbs)}) = ${parallel.toFixed(4)}°<br>
+  P₁P₂ = ${parallel.toFixed(4)} × 60 = <b>${nmMid.toFixed(2)} NM</b><br><br>
+
+  <b>⑦ P₂〜Bの大圏距離</b><br>
+  cos(BP₂) = sin l₂ ÷ sin lᵥ<br>
+  BP₂ = cos⁻¹(sin l₂ ÷ sin lᵥ) = ${p2.toFixed(4)}°<br>
+  BP₂ = ${p2.toFixed(4)} × 60 = <b>${n2.toFixed(2)} NM</b>`;
+
+ }catch(e){out.textContent=e.message||'入力値を確認してください。';}
+}
+function resetComposite(){
+ document.querySelectorAll('#compositeMode input').forEach(el=>el.value=(el.id==='cpLimitDeg'?'50':el.id==='cpLimitMin'?'0':''));
+ document.querySelectorAll('#compositeMode select').forEach(el=>el.selectedIndex=0);
+ document.getElementById('cpResult').textContent='数値を入力してください。';
+}
+
+function calcSunriseSunset(){
+ const month=Number(document.getElementById('sunMonth').value);
+ const day=Number(document.getElementById('sunDay').value);
+ const event=document.getElementById('sunEvent').value;
+ const out=document.getElementById('sunResult');
+ const startLatDir=document.getElementById('sunStartLatNS').value;
+ const startLonDir=document.getElementById('sunStartLonEW').value;
+ const startLatDeg=Number(document.getElementById('sunStartLatDeg').value||0);
+ const startLatMin=Number(document.getElementById('sunStartLatMin').value||0);
+ const startLonDeg=Number(document.getElementById('sunStartLonDeg').value||0);
+ const startLonMin=Number(document.getElementById('sunStartLonMin').value||0);
+ const tLat1=Number(document.getElementById('sunTableLat1').value);
+ const tLat2=Number(document.getElementById('sunTableLat2').value);
+ const time1=document.getElementById('sunTableTime1').value.trim();
+ const time2=document.getElementById('sunTableTime2').value.trim();
+ const shipHHMM=document.getElementById('sunShipOffset').value.trim()||'0000';
+
+ if(!month||month<1||month>12||!day||day<1||day>31 ||
+    document.getElementById('sunTableLat1').value==='' ||
+    document.getElementById('sunTableLat2').value==='' ||
+    !/^\d{4}$/.test(time1)||!/^\d{4}$/.test(time2)||
+    !/^\d{4}$/.test(shipHHMM)){
+   out.innerHTML='月日、出発船位、天測暦データの時刻（4桁HHMM）、船内時差（4桁HHMM）を正しく入力してください。'; return;
+ }
+ const parseHHMM=(s)=>{const h=Number(s.slice(0,2)),m=Number(s.slice(2,4));return h<=23&&m<=59?h*60+m:null;};
+ const table1=parseHHMM(time1),table2=parseHHMM(time2),shipOffsetAbs=parseHHMM(shipHHMM);
+ if(table1===null||table2===null||shipOffsetAbs===null){
+   out.innerHTML='時刻は0000〜2359の形式で入力してください（分は00〜59）。';return;
+ }
+ if(tLat1===tLat2){out.innerHTML='表の緯度は異なる値を入力してください。';return;}
+ if(startLatDeg<0||startLatMin<0||startLatMin>=60||startLonDeg<0||startLonMin<0||startLonMin>=60){
+   out.innerHTML='出発緯度・経度の度と分を正しく入力してください。';return;
+ }
+
+ // 出発船位からDist./Co.を積算してD.R.P.を求める
+ const startLat=(startLatDeg+startLatMin/60)*(startLatDir==='S'?-1:1);
+ const startLon=(startLonDeg+startLonMin/60)*(startLonDir==='W'?-1:1);
+ let dlat=0,dep=0,drpDetail='';
+ const dists=document.querySelectorAll('#sunriseMode .sunDist');
+ const cos=document.querySelectorAll('#sunriseMode .sunCo');
+ let hasLeg=false;
+ for(let i=0;i<dists.length;i++){
+   const ds=dists[i].value.trim(),cs=cos[i].value.trim();
+   if(ds===''&&cs==='')continue;
+   if(ds===''||cs===''||!Number.isFinite(Number(ds))||!Number.isFinite(Number(cs))||Number(ds)<0){
+     out.innerHTML=`${i+1}区間目のDist.とCo.を正しく入力してください。`;return;
+   }
+   hasLeg=true;
+   const dist=Number(ds),co=Number(cs);
+   const north=dist*Math.cos(degToRad(co));
+   const east=dist*Math.sin(degToRad(co));
+   dlat+=north;dep+=east;
+   drpDetail+=`${i+1}区間：D.lat ${north>=0?'+':''}${north.toFixed(2)}′、Dep. ${east>=0?'+':''}${east.toFixed(2)}′<br>`;
+ }
+ if(!hasLeg){out.innerHTML='少なくとも1区間の航程（Dist.）と針路（Co.）を入力してください。';return;}
+ const drpLat=startLat+dlat/60;
+ const midLat=(startLat+drpLat)/2;
+ const dlon=dep/Math.cos(degToRad(midLat));
+ let drpLon=startLon+dlon/60;
+ drpLon=((drpLon+180)%360+360)%360-180;
+
+ const tableTime1=table1,tableTime2=table2;
+ let diff=tableTime2-tableTime1;
+ if(diff>720)diff-=1440;
+ if(diff< -720)diff+=1440;
+ const targetLat=Math.abs(drpLat);
+ const ratio=(targetLat-tLat1)/(tLat2-tLat1);
+ const latitudeCorrection=diff*ratio;
+ let lmt=tableTime1+latitudeCorrection;
+ lmt=((lmt%1440)+1440)%1440;
+ const longitudeCorrection=(drpLon-135)*4;
+ let jst=lmt-longitudeCorrection;
+ jst=((jst%1440)+1440)%1440;
+ const shipSign=Number(document.getElementById('sunShipSign').value);
+ const shipOffset=shipSign*shipOffsetAbs;
+ const ut=jst-540;
+ const shipTime=jst+shipOffset;
+ const fmt=(mins)=>{
+   mins=((Math.round(mins)%1440)+1440)%1440;
+   return String(Math.floor(mins/60)).padStart(2,'0')+String(mins%60).padStart(2,'0');
+ };
+ const fmtHM=(mins)=>{const s=fmt(mins);return s.slice(0,2)+'時'+s.slice(2,4)+'分';};
+ const signed=(v)=>(v>=0?'+':'−')+Math.abs(v).toFixed(2);
+ const degMin=(v,isLat)=>{
+   const dir=isLat?(v>=0?'N':'S'):(v>=0?'E':'W');
+   const a=Math.abs(v),d=Math.floor(a),m=(a-d)*60;
+   return `${dir} ${d}°-${m.toFixed(1)}'`;
+ };
+ const lmtRounded=Math.round(lmt),jstRounded=Math.round(jst);
+ const latCorrSign=latitudeCorrection>=0?'+':'−';
+ const lonCorrSign=longitudeCorrection>=0?'+':'−';
+ const offsetText=String(Math.floor(shipOffsetAbs/60)).padStart(2,'0')+String(shipOffsetAbs%60).padStart(2,'0');
+ out.innerHTML=
+ `<b>【計算結果】</b><br>`+
+ `<b>JST：${fmtHM(jstRounded)}</b><br><b>UT：${fmtHM(Math.round(ut))}</b><br><b>船内時：${fmtHM(Math.round(shipTime))}</b><br><br>`+
+ `<b>① 推測位置（D.R.P.）を求める</b><br>`+
+ `出発緯度：${degMin(startLat,true)}<br>出発経度：${degMin(startLon,false)}<br>`+
+ `D.lat ＝ Σ（Dist. × cos Co.）＝ ${dlat.toFixed(2)}′<br>`+
+ `Dep. ＝ Σ（Dist. × sin Co.）＝ ${dep.toFixed(2)}′<br>`+
+ `Mid.lat ＝（出発緯度 ＋ 推測緯度）÷ 2 ＝ ${degMin(midLat,true)}<br>`+
+ `D.Long ＝ Dep. ÷ cos Mid.lat ＝ ${dlon.toFixed(2)}′<br>`+
+ `推測緯度（D.R.P.）：<b>${degMin(drpLat,true)}</b><br>`+
+ `推測経度（D.R.P.）：<b>${degMin(drpLon,false)}</b><br>${drpDetail}<br>`+
+ `<b>② 緯度の違いを補正してLMTを求める</b><br>`+
+ `公式：緯度補正値 ＝ 時刻差 ×（推測緯度 − 表の基準緯度）÷ 表の緯度差<br>`+
+ `代入：(${diff.toFixed(2)}分) × (${targetLat.toFixed(4)}° − ${tLat1.toFixed(4)}°) ÷ (${(tLat2-tLat1).toFixed(4)}°)<br>`+
+ `＝ ${signed(latitudeCorrection)}分<br>`+
+ `表データ1：${fmtHM(tableTime1)}（${tLat1.toFixed(2)}°）<br>`+
+ `表データ2：${fmtHM(tableTime2)}（${tLat2.toFixed(2)}°）<br>`+
+ `LMT ＝ 表データ1 ${latCorrSign} 緯度補正値 ＝ <b>${fmtHM(lmtRounded)}</b><br><br>`+
+ `<b>③ 経度差を時間に換算してJSTを求める</b><br>`+
+ `公式：経度補正 ＝（推測経度 − 135°E）× 4分<br>`+
+ `代入：(${drpLon.toFixed(4)}° − 135°) × 4分 ＝ ${signed(longitudeCorrection)}分<br>`+
+ `JST ＝ LMT − 経度補正 ＝ ${fmtHM(lmtRounded)} ${lonCorrSign} ${Math.abs(longitudeCorrection).toFixed(2)}分<br>`+
+ `＝ <b>${fmtHM(jstRounded)}（JST）</b><br><br>`+
+ `<b>④ UT</b><br>UT ＝ JST − 9時間 ＝ ${fmtHM(jstRounded)} − 9時間 ＝ <b>${fmtHM(Math.round(ut))}</b><br><br>`+
+ `<b>⑤ 船内時</b><br>船内時 ＝ JST ${shipSign>0?'+':'−'} 船内時差（${shipSign>0?'日本時より進み':'日本時より遅れ'}）<br>`+
+ `代入：${fmtHM(jstRounded)} ${shipSign>0?'+':'−'} ${offsetText} ＝ <b>${fmtHM(Math.round(shipTime))}</b><br><br>`+
+ `<span class="note">入力：${month}月${day}日・${event}／船内時差：${shipSign>0?'+':'−'}${offsetText}</span>`;
+}
+
+function resetSunriseSunset(){
+ document.querySelectorAll('#sunriseMode input').forEach(e=>e.value='');
+ document.getElementById('sunEvent').value='日没';
+ document.getElementById('sunStartLatNS').value='N';
+ document.getElementById('sunStartLonEW').value='E';
+ document.getElementById('sunShipSign').value='1';
+ document.getElementById('sunShipOffset').value='';
+ document.getElementById('sunShipOffset').value='';
+ document.getElementById('sunResult').innerHTML='出発船位、航程・針路、天測暦データを入力してください。';
+}
+
+</script>
+
+
+<script>
+/* すべての計算モードの数値入力欄で数字キーボードを優先 */
+(function(){
+  document.querySelectorAll('input:not([readonly])').forEach(function(el){
+    if(el.type === 'text' || !el.getAttribute('type')) {
+      el.setAttribute('inputmode', 'decimal');
+      el.setAttribute('autocomplete', 'off');
+      el.setAttribute('autocapitalize', 'off');
+      el.setAttribute('autocorrect', 'off');
+      el.spellcheck = false;
+    }
+  });
+})();
+</script>
+</body>
+</html>
